@@ -87,7 +87,7 @@ Dense-only finds the page but ranks it worse. Sparse/hybrid/hybrid+rerank tie he
 
 - Python 3.12+
 - PostgreSQL 16 (local install or Docker) for persistence tests and migrations
-- Redis 7 for the arq worker (optional in tests; a memory queue is used when `CITED_RAG_REDIS_URL` is unset)
+- Redis 7 for the API and the arq worker. Required outside tests (`CITED_RAG_REDIS_URL`). Tests use a memory queue when that variable is unset
 - PDF parser backend: `pypdf` by default (`CITED_RAG_PARSER_BACKEND`). Docling is `pip install 'cited-rag[parser]'` then `CITED_RAG_PARSER_BACKEND=docling`
 - Qdrant for dense indexing (local install or Docker)
 - Docker (optional, for API, Postgres, Redis, Qdrant, and worker)
@@ -105,7 +105,11 @@ Do not commit `.env`. Placeholders in `.env.example` are not production secrets.
 
 ## Run
 
+Start Postgres, Redis, and Qdrant first, then apply migrations, then start the API and worker. Redis is required for the API and worker outside tests.
+
 ```bash
+docker compose up -d postgres redis qdrant
+alembic upgrade head
 uvicorn cited_rag.main:app --reload --host 0.0.0.0 --port 8000
 arq cited_rag.workers.ingestion_worker.WorkerSettings
 ```
