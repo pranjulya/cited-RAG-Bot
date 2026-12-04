@@ -108,3 +108,44 @@ def test_golden_dataset_loads() -> None:
     assert leave.answerable is True
     secret = next(case for case in dataset.cases if case.id == "unsupported-secret")
     assert secret.answerable is False
+
+
+@pytest.mark.parametrize(
+    ("payload", "error"),
+    [
+        ([], "must be an object"),
+        ({"version": "", "cases": [{}]}, "version"),
+        ({"version": "v1", "cases": []}, "nonempty array"),
+        ({"version": "v1", "cases": [None]}, r"cases\[0\] must be an object"),
+        (
+            {"version": "v1", "cases": [{"id": "case", "question": "Q?", "answerable": "false"}]},
+            r"cases\[0\].answerable must be a boolean",
+        ),
+        (
+            {
+                "version": "v1",
+                "cases": [{"id": "case", "question": "Q?", "relevant_texts": "text"}],
+            },
+            r"cases\[0\].relevant_texts must be an array of nonblank strings",
+        ),
+        (
+            {"version": "v1", "cases": [{"id": "case", "question": "Q?", "tags": [1]}]},
+            r"cases\[0\].tags must be an array of nonblank strings",
+        ),
+        (
+            {"version": "v1", "cases": [{"id": "case", "question": "   "}]},
+            r"cases\[0\].question must be a nonblank string",
+        ),
+        (
+            {"version": "v1", "cases": [{"id": "case", "question": "Q?"}] * 2},
+            r"cases\[1\].id duplicates an earlier case",
+        ),
+    ],
+)
+def test_golden_dataset_rejects_malformed_input(
+    tmp_path: Path, payload: object, error: str
+) -> None:
+    path = tmp_path / "golden.json"
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    with pytest.raises(ValueError, match=error):
+        load_golden_dataset(path)
