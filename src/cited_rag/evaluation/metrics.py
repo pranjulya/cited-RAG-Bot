@@ -6,10 +6,8 @@ from uuid import UUID
 
 
 def recall_at_k(retrieved: Sequence[UUID], relevant: set[UUID], k: int) -> float:
-    if k < 1:
+    if k < 1 or not relevant:
         return 0.0
-    if not relevant:
-        return 1.0
     hits = sum(1 for item in retrieved[:k] if item in relevant)
     return hits / len(relevant)
 
@@ -25,7 +23,7 @@ def mrr(retrieved: Sequence[UUID], relevant: set[UUID]) -> float:
 
 def ndcg_at_k(retrieved: Sequence[UUID], relevant: set[UUID], k: int) -> float:
     if k < 1 or not relevant:
-        return 0.0 if relevant else 1.0
+        return 0.0
     dcg = 0.0
     for rank, item in enumerate(retrieved[:k], start=1):
         if item in relevant:
