@@ -5,6 +5,7 @@ from collections.abc import AsyncIterator
 from pathlib import Path
 
 from cited_rag.domain.exceptions import StorageError
+from cited_rag.ports.object_storage import storage_key_is_confined
 
 
 class LocalObjectStorage:
@@ -13,7 +14,17 @@ class LocalObjectStorage:
         self._root.mkdir(parents=True, exist_ok=True)
 
     def path_for(self, key: str) -> Path:
-        return self._root.joinpath(*key.split("/"))
+        if not storage_key_is_confined(key):
+            raise StorageError("storage key is outside the storage root")
+        dest = self._root.joinpath(*key.split("/"))
+        try:
+            root = self._root.resolve()
+            resolved = dest.resolve()
+        except (OSError, RuntimeError) as exc:
+            raise StorageError("storage key is outside the storage root") from exc
+        if not resolved.is_relative_to(root):
+            raise StorageError("storage key is outside the storage root")
+        return dest
 
     async def put(self, key: str, chunks: AsyncIterator[bytes]) -> str:
         dest = self.path_for(key)
