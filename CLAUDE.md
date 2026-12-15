@@ -1,3 +1,5 @@
+> Agent note: historical Claude Code instructions. They may be out of date; follow `AGENTS.md`.
+
 # CLAUDE.md
 
 Claude Code must follow the repository-wide rules in `AGENTS.md`.
