@@ -1,10 +1,14 @@
 from __future__ import annotations
 
+from io import BytesIO
 from uuid import uuid4
 
 import pytest
+from tests.pdf_fixtures import make_text_pdf
 
+from cited_rag.adapters.chunking.page_window import PageWindowChunker
 from cited_rag.adapters.embedding.hashing import HashEmbeddingProvider
+from cited_rag.adapters.parser.pypdf import PypdfDocumentParser
 from cited_rag.adapters.retrieval.memory import MemoryRetrievalStore
 from cited_rag.adapters.sparse import create_sparse_encoder
 from cited_rag.adapters.sparse.lexical import LexicalSparseEncoder
@@ -22,6 +26,7 @@ from cited_rag.domain.exceptions import PermanentIngestionError, SparseRetrieval
 from cited_rag.domain.indexing import IndexedPoint
 from cited_rag.domain.models.chunk import Chunk
 from cited_rag.domain.models.document import DocumentVersion
+from cited_rag.domain.models.page import Page
 
 
 def _version() -> DocumentVersion:
@@ -358,3 +363,108 @@ async def test_finalize_sets_ready_after_dense_and_sparse() -> None:
     assert ready.ingestion_status is DocumentVersionStatus.READY
     assert documents.active == (version.document_id, version.id)
     assert versions.saved == {"name": "lexical_tf_v1", "version": "v1"}
+
+
+@pytest.mark.asyncio
+async def test_non_token_chunk_does_not_fail_the_pdf() -> None:
+    """A divider or non-ASCII page must not fail ingestion of the other pages."""
+    version = _version()
+    leave = "Employees receive 20 days of leave."
+    parsed = await PypdfDocumentParser().parse(BytesIO(make_text_pdf([leave, "---"])))
+    pages = [
+        Page(
+            document_version_id=version.id,
+            page_number=item.page_number,
+            raw_text=item.raw_text,
+            normalized_text=item.normalized_text,
+        )
+        for item in parsed
+    ]
+    pages.append(
+        Page(
+            document_version_id=version.id,
+            page_number=3,
+            raw_text="你好世界",
+            normalized_text="你好世界",
+        )
+    )
+    chunks = PageWindowChunker().chunk(version, pages)
+    assert [chunk.text for chunk in chunks] == [leave, "---", "你好世界"]
+    store = MemoryRetrievalStore()
+    config = EmbeddingConfig(dimension=8, batch_size=8, index_version="idx-1")
+    await persist_dense_index(
+        chunks,
+        embedder=HashEmbeddingProvider(dimension=8),
+        store=store,
+        config=config,
+    )
+    await persist_sparse_index(
+        chunks,
+        encoder=LexicalSparseEncoder(),
+        store=store,
+        config=config,
+    )
+    ready = await finalize_ready(
+        _Uow(_Versions(), _Documents()),  # type: ignore[arg-type]
+        version,
+        chunks,
+        store=store,
+        encoder_config=LexicalSparseEncoder().config,
+        index_version="idx-1",
+    )
+    assert ready.ingestion_status is DocumentVersionStatus.READY
+    by_text = {chunk.text: chunk for chunk in chunks}
+    leave_sparse = store.points[by_text[leave].id].sparse
+    assert leave_sparse is not None and leave_sparse.indices
+    assert store.points[by_text["---"].id].sparse is None
+    assert store.points[by_text["你好世界"].id].sparse is None
+    hits = await retrieve_sparse(
+        "leave",
+        encoder=LexicalSparseEncoder(),
+        store=store,
+        chunks=chunks,
+        collection_id=version.collection_id,
+        document_version_ids=[version.id],
+        top_k=5,
+    )
+    assert [hit.text for hit in hits] == [leave]
+    assert hits[0].page_start == 1
+
+
+@pytest.mark.asyncio
+async def test_only_non_token_chunks_fail_the_version() -> None:
+    version = _version()
+    chunks = PageWindowChunker().chunk(
+        version,
+        [
+            Page(
+                document_version_id=version.id,
+                page_number=1,
+                raw_text="---",
+                normalized_text="---",
+            ),
+            Page(
+                document_version_id=version.id,
+                page_number=2,
+                raw_text="你好世界",
+                normalized_text="你好世界",
+            ),
+        ],
+    )
+    assert [chunk.text for chunk in chunks] == ["---", "你好世界"]
+    store = MemoryRetrievalStore()
+    config = EmbeddingConfig(dimension=8, batch_size=1, index_version="idx-1")
+    await persist_dense_index(
+        chunks,
+        embedder=HashEmbeddingProvider(dimension=8),
+        store=store,
+        config=config,
+    )
+    with pytest.raises(PermanentIngestionError, match="no indexable") as exc:
+        await persist_sparse_index(
+            chunks,
+            encoder=LexicalSparseEncoder(),
+            store=store,
+            config=config,
+        )
+    assert exc.value.failure_code == "SPARSE_INDEX_FAILED"

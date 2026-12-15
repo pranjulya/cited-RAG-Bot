@@ -1,14 +1,11 @@
 from __future__ import annotations
 
 import hashlib
-import re
 from collections import Counter
 
 from cited_rag.domain.exceptions import PermanentIngestionError
 from cited_rag.domain.indexing import SparseVector
-from cited_rag.domain.sparse import SparseEncoderConfig
-
-_TOKEN = re.compile(r"[A-Za-z0-9_]+")
+from cited_rag.domain.sparse import SparseEncoderConfig, lexical_tokens
 
 
 def _index_for(token: str) -> int:
@@ -17,7 +14,7 @@ def _index_for(token: str) -> int:
 
 
 def _encode(text: str) -> SparseVector:
-    counts = Counter(token.lower() for token in _TOKEN.findall(text))
+    counts = Counter(token.lower() for token in lexical_tokens(text))
     items = sorted((_index_for(token), float(tf)) for token, tf in counts.items())
     merged: dict[int, float] = {}
     for index, value in items:
