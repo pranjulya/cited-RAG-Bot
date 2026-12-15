@@ -20,6 +20,7 @@ from cited_rag.domain.models.chunk import Chunk
 from cited_rag.domain.models.decision import EvidenceDecision
 from cited_rag.domain.models.document import DocumentVersion
 from cited_rag.domain.models.evidence import EvidencePackage
+from cited_rag.domain.models.generation import GenerationPrompt, GroundedGenerationResult
 from cited_rag.main import create_app
 
 
@@ -77,6 +78,18 @@ def _settings() -> Settings:
         max_evidence_items=8,
         context_token_budget=500,
     )
+
+
+class _CountingGenerator:
+    """Records generation calls, then delegates. Used to prove the model was skipped."""
+
+    def __init__(self) -> None:
+        self.calls = 0
+        self._inner = HeuristicGroundedGenerator()
+
+    async def generate(self, prompt: GenerationPrompt) -> GroundedGenerationResult:
+        self.calls += 1
+        return await self._inner.generate(prompt)
 
 
 class _ShadowDecisioner:
@@ -142,6 +155,34 @@ async def test_unsupported_query_is_insufficient_evidence() -> None:
     assert outcome.status is AnswerStatus.INSUFFICIENT_EVIDENCE
     assert outcome.citations == ()
     assert outcome.reason is not None
+
+
+@pytest.mark.asyncio
+async def test_zero_overlap_at_default_threshold_is_weak_evidence_without_generation() -> None:
+    version = _version()
+    chunks = [_chunk(version, 0, "Employees receive 20 days of leave.")]
+    store = MemoryRetrievalStore()
+    await _index(version, chunks, store)
+    settings = _settings()
+    assert settings.min_rerank_score == 0
+    generator = _CountingGenerator()
+    outcome = await answer_question(
+        "What is the launch code?",
+        collection_id=version.collection_id,
+        document_version_ids=[version.id],
+        chunks=chunks,
+        document_names={version.document_id: "handbook.pdf"},
+        embedder=HashEmbeddingProvider(dimension=8),
+        encoder=LexicalSparseEncoder(),
+        store=store,
+        reranker=LexicalOverlapReranker(),
+        generator=generator,
+        settings=settings,
+    )
+    assert outcome.status is AnswerStatus.INSUFFICIENT_EVIDENCE
+    assert outcome.reason is NoAnswerReason.WEAK_EVIDENCE
+    assert outcome.citations == ()
+    assert generator.calls == 0
 
 
 @pytest.mark.asyncio
