@@ -21,7 +21,7 @@ def main() -> None:
     )
     args = parser.parse_args()
     if args.matrix:
-        scores = asyncio.run(run_v1_matrix())
+        scores = asyncio.run(run_v1_matrix(args.dataset))
         out = Path(args.out)
         if out == Path("evaluation/results/latest.json"):
             out = Path("evaluation/results/matrix.json")

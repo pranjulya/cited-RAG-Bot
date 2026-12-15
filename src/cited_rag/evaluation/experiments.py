@@ -4,7 +4,6 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from cited_rag.domain.models.evaluation import EvaluationRunConfig
-from cited_rag.evaluation.dataset import GoldenDataset
 from cited_rag.evaluation.run import LayerResults, run_evaluation
 
 CONFIGS = {
@@ -35,12 +34,12 @@ class ExperimentScore:
     cases: int
 
 
-async def run_v1_matrix(dataset: GoldenDataset | None = None) -> list[ExperimentScore]:
-    _ = dataset
+async def run_v1_matrix(dataset: Path | str | None = None) -> list[ExperimentScore]:
+    dataset_path = Path(dataset) if dataset is not None else Path("evaluation/golden/v1.json")
     scores: list[ExperimentScore] = []
     for name, evaluation in CONFIGS.items():
         manifest = await run_evaluation(
-            Path("evaluation/golden/v1.json"),
+            dataset_path,
             evaluation=evaluation,
             config_name=name,
         )
