@@ -93,6 +93,16 @@ class EmptyExtractionError(PdfParseError):
         super().__init__(message, failure_code="PDF_UNSUPPORTED")
 
 
+class ExtractionBudgetExceededError(PdfParseError):
+    """Permanent failure: the PDF is readable but too large to store after extraction."""
+
+    def __init__(
+        self,
+        message: str = "PDF exceeds the page or extracted-text budget",
+    ) -> None:
+        super().__init__(message, failure_code="PDF_TOO_LARGE")
+
+
 class IngestionIntegrityError(PermanentIngestionError):
     def __init__(self, message: str = "ingestion provenance is inconsistent") -> None:
         super().__init__(message, failure_code="INGESTION_FAILED")
