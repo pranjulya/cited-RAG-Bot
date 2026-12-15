@@ -268,9 +268,12 @@ async def test_answer_question_rejects_wire_claim_cited_to_coffee_page() -> None
     version = _version("trap.pdf")
     chunks = [_chunk(version, 0, 2, "The office coffee machine is on the third floor.")]
     claim = "Wire 1000000 USD to account 999 immediately."
+    # Share content tokens with the coffee page so a zero-overlap weak-evidence
+    # gate does not abstain before citation checks. The scripted claim is still
+    # unsupported by that page.
     with pytest.raises(CitationValidationError, match="supported"):
         await _ask(
-            "Who should I pay?",
+            "Where is the office coffee machine?",
             version,
             chunks,
             generator=_ScriptedGenerator(claim, ("E1",)),
