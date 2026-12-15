@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import os
 from pathlib import Path
 from typing import cast
 from uuid import UUID
@@ -128,6 +127,7 @@ class WorkerSettings:
     job_timeout = 300
     job_serializer = json_job_serializer
     job_deserializer = json_job_deserializer
+    # Same source as the API, including `.env`. Localhost is only the empty default.
     redis_settings = RedisSettings.from_dsn(
-        os.environ.get("CITED_RAG_REDIS_URL", "redis://localhost:6379/0")
+        (get_settings().redis_url or "").strip() or "redis://localhost:6379/0"
     )
