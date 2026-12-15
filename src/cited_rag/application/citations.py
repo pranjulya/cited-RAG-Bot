@@ -6,13 +6,25 @@ from uuid import UUID
 
 from cited_rag.domain.enums import AnswerStatus
 from cited_rag.domain.exceptions import CitationValidationError
+from cited_rag.domain.lexical import content_tokens
 from cited_rag.domain.models.citation import PublicCitation
-from cited_rag.domain.models.evidence import EvidencePackage
-from cited_rag.domain.models.generation import GroundedGenerationResult
+from cited_rag.domain.models.evidence import EvidencePackage, EvidenceRecord
+from cited_rag.domain.models.generation import Claim, GroundedGenerationResult
 from cited_rag.observability.correlation import get_correlation_id
 from cited_rag.observability.metrics import metrics
 
 logger = logging.getLogger("cited_rag.citations")
+
+
+def _claim_supported(claim: Claim, approved: dict[str, EvidenceRecord]) -> bool:
+    """True when every content token in the claim appears in the cited pages."""
+    claim_tokens = content_tokens(claim.text)
+    if not claim_tokens:
+        return False
+    covered: set[str] = set()
+    for evidence_id in claim.evidence_ids:
+        covered |= content_tokens(approved[evidence_id].text)
+    return claim_tokens <= covered
 
 
 def validate_citations(
@@ -22,7 +34,7 @@ def validate_citations(
     collection_id: UUID,
     allowed_version_ids: CollectionType[UUID] | None = None,
 ) -> tuple[PublicCitation, ...]:
-    """Fail closed on unknown or unapproved evidence IDs. Do not repair."""
+    """Fail closed on unknown ids or claims the cited pages do not support. Do not repair."""
     approved = evidence.by_id
     if result.status is AnswerStatus.ANSWERED:
         if not result.claims:
@@ -62,6 +74,11 @@ def validate_citations(
                 page_end=record.page_end,
             )
         )
+    if result.status is AnswerStatus.ANSWERED:
+        for claim in result.claims:
+            if not _claim_supported(claim, approved):
+                metrics.incr("citation.validation_failed")
+                raise CitationValidationError("answered claim is not supported by cited evidence")
     if result.status is AnswerStatus.ANSWERED and not citations:
         raise CitationValidationError("answered result has no approved citations")
     logger.info(
