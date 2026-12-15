@@ -3,8 +3,9 @@ from __future__ import annotations
 import asyncio
 import json
 from collections.abc import Mapping
-from urllib.request import Request, urlopen
+from urllib.request import urlopen
 
+from cited_rag.adapters.provider_http import json_bearer_request
 from cited_rag.domain.enums import AnswerStatus
 from cited_rag.domain.exceptions import GenerationError
 from cited_rag.domain.models.generation import Claim, GenerationPrompt, GroundedGenerationResult
@@ -55,15 +56,7 @@ class OpenAICompatibleGroundedGenerator:
                 ],
             }
         ).encode()
-        request = Request(
-            self._endpoint(),
-            data=body,
-            headers={
-                "Authorization": f"Bearer {self.api_key}",
-                "Content-Type": "application/json",
-            },
-            method="POST",
-        )
+        request = json_bearer_request(self._endpoint(), body, self.api_key)
         with urlopen(request, timeout=self.timeout_seconds) as response:
             parsed = json.loads(response.read())
         if not isinstance(parsed, dict):
