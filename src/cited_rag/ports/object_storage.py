@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
+from pathlib import PurePosixPath
 from typing import Protocol
 from uuid import UUID
 
@@ -9,11 +10,18 @@ def source_pdf_key(*, collection_id: UUID, document_id: UUID, version_id: UUID) 
     return f"collections/{collection_id}/documents/{document_id}/versions/{version_id}/source.pdf"
 
 
+def storage_key_is_confined(key: str) -> bool:
+    """True when key is relative and has no '..' path segment."""
+    if not key or PurePosixPath(key).is_absolute():
+        return False
+    return all(part != ".." for part in key.split("/"))
+
+
 def key_from_storage_uri(uri: str) -> str:
     prefix = "local://"
     if uri.startswith(prefix):
         key = uri[len(prefix) :]
-        if key:
+        if key and storage_key_is_confined(key):
             return key
     raise ValueError("unsupported or empty storage uri")
 
