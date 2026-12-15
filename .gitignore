@@ -30,3 +30,9 @@ data/
 .DS_Store
 .idea/
 .vscode/
+
+# Agent tool directories
+.commandcode/
+.claude/
+.codex/
+.cursor/

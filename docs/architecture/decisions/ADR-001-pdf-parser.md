@@ -1,5 +1,7 @@
 # ADR-001 — PDF Parser
 
+> **Note:** The shipped default parser is `pypdf` (settings, `.env.example`, and Compose). Docling is the optional `cited-rag[parser]` extra, not the local demo default.
+
 **Status:** Accepted  
 **Decision:** Use Docling as the primary V1 PDF parser behind a parser interface.
 

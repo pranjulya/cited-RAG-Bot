@@ -1,3 +1,7 @@
+> Historical agent notes. This file was written during implementation and may be out of date.
+> It is kept for context and is not the current source of truth.
+> Follow `AGENTS.md`. Phase status lives in `implementation/` and `Learning/`.
+
 # Project 04 — Cited RAG Bot
 
 ## Master Implementation Plan
