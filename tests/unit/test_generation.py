@@ -92,8 +92,8 @@ async def test_heuristic_answers_from_overlapping_evidence() -> None:
 
 @pytest.mark.asyncio
 async def test_heuristic_quotes_only_the_relevant_evidence() -> None:
-    # The remote-work chunk shares only "employees" with the question (1 term);
-    # the leave chunk shares four. The weak chunk falls below half the best score.
+    # The remote-work chunk shares only "employees". The leave chunk shares four,
+    # so only that passage is quoted.
     result = await generate_grounded_answer(
         "How many days of paid leave do employees get?",
         _package(

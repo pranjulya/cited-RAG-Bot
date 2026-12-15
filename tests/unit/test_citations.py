@@ -94,8 +94,8 @@ def test_duplicate_ids_are_normalized() -> None:
             status=AnswerStatus.ANSWERED,
             answer="x",
             claims=(
-                Claim(text="a", evidence_ids=("E1", "E1")),
-                Claim(text="b", evidence_ids=("E1",)),
+                Claim(text="Employees receive 20 days.", evidence_ids=("E1", "E1")),
+                Claim(text="Employees receive 20 days.", evidence_ids=("E1",)),
             ),
             model="heuristic-v1",
         ),
