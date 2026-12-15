@@ -50,7 +50,7 @@ services:
       - "8000:8000"
     environment:
       CITED_RAG_ENVIRONMENT: development
-      CITED_RAG_API_KEY: replace-me
+      CITED_RAG_API_KEY: "${CITED_RAG_API_KEY:-replace-me}"
       CITED_RAG_LOG_LEVEL: INFO
       CITED_RAG_DEBUG: "false"
       CITED_RAG_DATABASE_URL: postgresql+asyncpg://cited_rag:cited_rag@postgres:5432/cited_rag
@@ -62,6 +62,10 @@ services:
       CITED_RAG_QDRANT_COLLECTION: cited_rag
       CITED_RAG_EMBEDDING_BACKEND: hash
       CITED_RAG_EMBEDDING_DIMENSION: "32"
+      CITED_RAG_GENERATION_BACKEND: "${CITED_RAG_GENERATION_BACKEND:-heuristic}"
+      CITED_RAG_GENERATION_BASE_URL: "${CITED_RAG_GENERATION_BASE_URL:-https://api.openai.com/v1}"
+      CITED_RAG_GENERATION_MODEL: "${CITED_RAG_GENERATION_MODEL:-gpt-4o-mini}"
+      CITED_RAG_GENERATION_API_KEY: "${CITED_RAG_GENERATION_API_KEY:-}"
     volumes:
       - api-objects:/data/objects
     depends_on:
@@ -91,7 +95,7 @@ services:
     command: ["arq", "cited_rag.workers.ingestion_worker.WorkerSettings"]
     environment:
       CITED_RAG_ENVIRONMENT: development
-      CITED_RAG_API_KEY: replace-me
+      CITED_RAG_API_KEY: "${CITED_RAG_API_KEY:-replace-me}"
       CITED_RAG_LOG_LEVEL: INFO
       CITED_RAG_DATABASE_URL: postgresql+asyncpg://cited_rag:cited_rag@postgres:5432/cited_rag
       CITED_RAG_LOCAL_STORAGE_PATH: /data/objects
@@ -101,6 +105,10 @@ services:
       CITED_RAG_QDRANT_COLLECTION: cited_rag
       CITED_RAG_EMBEDDING_BACKEND: hash
       CITED_RAG_EMBEDDING_DIMENSION: "32"
+      CITED_RAG_GENERATION_BACKEND: "${CITED_RAG_GENERATION_BACKEND:-heuristic}"
+      CITED_RAG_GENERATION_BASE_URL: "${CITED_RAG_GENERATION_BASE_URL:-https://api.openai.com/v1}"
+      CITED_RAG_GENERATION_MODEL: "${CITED_RAG_GENERATION_MODEL:-gpt-4o-mini}"
+      CITED_RAG_GENERATION_API_KEY: "${CITED_RAG_GENERATION_API_KEY:-}"
     volumes:
       - api-objects:/data/objects
     depends_on:
