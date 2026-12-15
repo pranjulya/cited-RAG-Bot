@@ -1,6 +1,10 @@
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
+
+# lexical_tf_v1 tokens. No match means the sparse vector has no indices.
+_LEXICAL_TOKEN = re.compile(r"[A-Za-z0-9_]+")
 
 LEXICAL_ENCODER_NAME = "lexical_tf_v1"
 LEXICAL_ENCODER_VERSION = "v1"
@@ -23,3 +27,8 @@ class SparseEncoderConfig:
         if backend == "bm42":
             return cls(name=BM42_ENCODER_NAME, version=BM42_MODEL)
         raise ValueError(f"unsupported sparse encoder backend: {backend}")
+
+
+def lexical_tokens(text: str) -> list[str]:
+    """Tokens kept by lexical_tf_v1. Empty when the text has no ASCII word."""
+    return _LEXICAL_TOKEN.findall(text)
