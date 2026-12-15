@@ -12,6 +12,18 @@ from cited_rag.domain.sparse import SparseEncoderConfig
 
 EnvironmentName = Literal["development", "test", "production"]
 
+_PLACEHOLDER_SECRET = "replace-me"
+_MIN_PRODUCTION_SECRET_LENGTH = 32
+
+
+def _production_secret_is_unusable(secret: str) -> bool:
+    stripped = secret.strip()
+    return (
+        not stripped
+        or stripped.casefold() == _PLACEHOLDER_SECRET
+        or len(stripped) < _MIN_PRODUCTION_SECRET_LENGTH
+    )
+
 
 class Settings(BaseSettings):
     """Runtime configuration loaded from `CITED_RAG_` environment variables."""
@@ -87,11 +99,25 @@ class Settings(BaseSettings):
             return self
 
         secret = self.api_key.get_secret_value() if self.api_key is not None else ""
-        if not secret.strip() or secret.strip() == "replace-me":
+        if _production_secret_is_unusable(secret):
             raise ValueError(
-                "CITED_RAG_API_KEY must be set to a non-placeholder value when "
+                "CITED_RAG_API_KEY must be set to a non-placeholder value of at least "
+                f"{_MIN_PRODUCTION_SECRET_LENGTH} characters when "
                 "CITED_RAG_ENVIRONMENT=production"
             )
+        if self.generation_backend == "openai_compatible":
+            generation_secret = (
+                self.generation_api_key.get_secret_value()
+                if self.generation_api_key is not None
+                else ""
+            )
+            if _production_secret_is_unusable(generation_secret):
+                raise ValueError(
+                    "CITED_RAG_GENERATION_API_KEY must be set to a non-placeholder value "
+                    f"of at least {_MIN_PRODUCTION_SECRET_LENGTH} characters when "
+                    "CITED_RAG_ENVIRONMENT=production and "
+                    "CITED_RAG_GENERATION_BACKEND=openai_compatible"
+                )
         db = self.database_url.get_secret_value() if self.database_url is not None else ""
         if not db.strip():
             raise ValueError(
@@ -105,10 +131,12 @@ class Settings(BaseSettings):
             raise ValueError(
                 "CITED_RAG_QDRANT_URL must be set when CITED_RAG_ENVIRONMENT=production"
             )
-        if self.cors_allow_origins.strip() == "*":
+        origins = [item.strip() for item in self.cors_allow_origins.split(",") if item.strip()]
+        if "*" in origins:
             raise ValueError(
                 "CITED_RAG_CORS_ALLOW_ORIGINS must be empty (CORS off) or an explicit "
-                "comma-separated origin list when CITED_RAG_ENVIRONMENT=production"
+                "comma-separated origin list without '*' when "
+                "CITED_RAG_ENVIRONMENT=production"
             )
         return self
 

@@ -1,9 +1,17 @@
 from __future__ import annotations
 
 import pytest
+from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
+from cited_rag.adapters.queue.memory import MemoryJobQueue
 from cited_rag.config import Settings, get_settings
+from cited_rag.main import create_app
+
+_PRODUCTION_DATABASE_URL = "postgresql+asyncpg://cited_rag:cited_rag@localhost:5432/cited_rag"
+_PRODUCTION_REDIS_URL = "redis://localhost:6379/0"
+_PRODUCTION_QDRANT_URL = "http://localhost:6333"
+_PRODUCTION_API_KEY = "not-a-placeholder-" + ("x" * 32)
 
 
 def test_default_settings_do_not_require_production_secrets(
@@ -41,7 +49,7 @@ def test_production_rejects_placeholder_api_key(monkeypatch: pytest.MonkeyPatch)
 
 def test_production_disables_debug(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("CITED_RAG_ENVIRONMENT", "production")
-    monkeypatch.setenv("CITED_RAG_API_KEY", "not-a-placeholder")
+    monkeypatch.setenv("CITED_RAG_API_KEY", _PRODUCTION_API_KEY)
     monkeypatch.setenv("CITED_RAG_DEBUG", "true")
     monkeypatch.setenv(
         "CITED_RAG_DATABASE_URL",
@@ -127,7 +135,7 @@ def test_chunk_overlap_must_be_smaller_than_target() -> None:
 
 def test_production_requires_database_url(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("CITED_RAG_ENVIRONMENT", "production")
-    monkeypatch.setenv("CITED_RAG_API_KEY", "not-a-placeholder")
+    monkeypatch.setenv("CITED_RAG_API_KEY", _PRODUCTION_API_KEY)
     monkeypatch.delenv("CITED_RAG_DATABASE_URL", raising=False)
     monkeypatch.delenv("CITED_RAG_REDIS_URL", raising=False)
     get_settings.cache_clear()
@@ -137,7 +145,7 @@ def test_production_requires_database_url(monkeypatch: pytest.MonkeyPatch) -> No
 
 def test_production_rejects_wildcard_cors(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("CITED_RAG_ENVIRONMENT", "production")
-    monkeypatch.setenv("CITED_RAG_API_KEY", "not-a-placeholder")
+    monkeypatch.setenv("CITED_RAG_API_KEY", _PRODUCTION_API_KEY)
     monkeypatch.setenv(
         "CITED_RAG_DATABASE_URL",
         "postgresql+asyncpg://cited_rag:cited_rag@localhost:5432/cited_rag",
@@ -155,7 +163,7 @@ def test_production_allows_cors_disabled() -> None:
     settings = Settings(
         _env_file=None,
         environment="production",
-        api_key="not-a-placeholder",
+        api_key=_PRODUCTION_API_KEY,
         database_url="postgresql+asyncpg://cited_rag:cited_rag@localhost:5432/cited_rag",
         redis_url="redis://localhost:6379/0",
         qdrant_url="http://localhost:6333",
@@ -164,9 +172,79 @@ def test_production_allows_cors_disabled() -> None:
     assert settings.cors_allow_origins == ""
 
 
+def _production_settings(**overrides: object) -> Settings:
+    values: dict[str, object] = {
+        "environment": "production",
+        "api_key": _PRODUCTION_API_KEY,
+        "database_url": _PRODUCTION_DATABASE_URL,
+        "redis_url": _PRODUCTION_REDIS_URL,
+        "qdrant_url": _PRODUCTION_QDRANT_URL,
+        "cors_allow_origins": "",
+    }
+    values.update(overrides)
+    return Settings(_env_file=None, **values)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("api_key", ["Replace-me", "REPLACE-ME", "Replace-Me"])
+def test_production_rejects_api_key_placeholder_case_variants(api_key: str) -> None:
+    with pytest.raises(ValidationError, match="CITED_RAG_API_KEY"):
+        _production_settings(api_key=api_key)
+
+
+@pytest.mark.parametrize("api_key", ["a", "b" * 31])
+def test_production_rejects_short_api_key(api_key: str) -> None:
+    with pytest.raises(ValidationError, match="CITED_RAG_API_KEY"):
+        _production_settings(api_key=api_key, cors_allow_origins="")
+
+
+@pytest.mark.parametrize("generation_api_key", ["replace-me", "Replace-me", "a"])
+def test_production_rejects_placeholder_generation_api_key(generation_api_key: str) -> None:
+    with pytest.raises(ValidationError, match="CITED_RAG_GENERATION_API_KEY"):
+        _production_settings(
+            generation_backend="openai_compatible",
+            generation_api_key=generation_api_key,
+        )
+
+
+def test_production_allows_hosted_generation_with_explicit_origins() -> None:
+    settings = _production_settings(
+        cors_allow_origins="https://app.example.com, https://admin.example.com",
+        generation_backend="openai_compatible",
+        generation_api_key="g" * 32,
+    )
+    assert settings.generation_backend == "openai_compatible"
+    assert settings.generation_api_key is not None
+    assert "g" * 32 not in repr(settings)
+
+
+def test_production_rejects_star_inside_cors_origin_list() -> None:
+    with pytest.raises(ValidationError, match="CITED_RAG_CORS_ALLOW_ORIGINS"):
+        _production_settings(cors_allow_origins="https://app.example.com,*")
+
+
+def test_production_cors_list_containing_star_does_not_allow_all_origins(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def _memory_queue(_redis_url: str) -> MemoryJobQueue:
+        return MemoryJobQueue()
+
+    monkeypatch.setattr("cited_rag.main.ArqJobQueue.from_url", _memory_queue)
+    # Production must refuse this list. If validation lets it through, Starlette
+    # treats any allow-list that contains "*" as every origin.
+    try:
+        settings = _production_settings(cors_allow_origins="https://app.example.com,*")
+    except ValidationError as exc:
+        assert "CITED_RAG_CORS_ALLOW_ORIGINS" in str(exc)
+        return
+
+    with TestClient(create_app(settings)) as client:
+        response = client.get("/health", headers={"Origin": "https://evil.example"})
+    assert response.headers.get("access-control-allow-origin") != "*"
+
+
 def test_production_requires_qdrant_url(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("CITED_RAG_ENVIRONMENT", "production")
-    monkeypatch.setenv("CITED_RAG_API_KEY", "not-a-placeholder")
+    monkeypatch.setenv("CITED_RAG_API_KEY", _PRODUCTION_API_KEY)
     monkeypatch.setenv(
         "CITED_RAG_DATABASE_URL",
         "postgresql+asyncpg://cited_rag:cited_rag@localhost:5432/cited_rag",
