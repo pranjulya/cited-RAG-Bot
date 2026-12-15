@@ -14,6 +14,7 @@ from cited_rag.adapters.embedding import create_embedding_provider
 from cited_rag.adapters.parser import create_document_parser
 from cited_rag.adapters.persistence.postgres.session import create_engine, create_session_factory
 from cited_rag.adapters.persistence.postgres.uow import PostgresUnitOfWork
+from cited_rag.adapters.queue.arq_redis import json_job_deserializer, json_job_serializer
 from cited_rag.adapters.retrieval import create_retrieval_store
 from cited_rag.adapters.sparse import create_sparse_encoder
 from cited_rag.adapters.storage.local import LocalObjectStorage
@@ -125,6 +126,8 @@ class WorkerSettings:
     on_shutdown = shutdown
     max_tries = 10
     job_timeout = 300
+    job_serializer = json_job_serializer
+    job_deserializer = json_job_deserializer
     redis_settings = RedisSettings.from_dsn(
         os.environ.get("CITED_RAG_REDIS_URL", "redis://localhost:6379/0")
     )
