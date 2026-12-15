@@ -33,19 +33,16 @@ def chunk_lookup(chunks: Sequence[Chunk]) -> ChunkLoader:
     return _load
 
 
-async def retrieve_dense(
+async def _search_dense(
     query: str,
     *,
     embedder: EmbeddingProvider,
     store: RetrievalStore,
-    chunks: Sequence[Chunk] = (),
     collection_id: UUID,
     document_version_ids: Sequence[UUID],
     top_k: int,
-    load_chunks: ChunkLoader | None = None,
-) -> list[RetrievedCandidate]:
-    """Semantic retrieval. Callers pass READY version ids for production search."""
-    started = time.perf_counter()
+) -> list[SearchHit]:
+    """Vector search only. Callers hydrate chunks after this returns."""
     if not document_version_ids or top_k < 1:
         logger.info(
             "dense retrieval empty-filter count=0 top_k=%s",
@@ -55,7 +52,7 @@ async def retrieve_dense(
         return []
     try:
         vector = await embedder.embed_query(query)
-        hits = await store.search_dense(
+        return await store.search_dense(
             vector,
             collection_id=collection_id,
             document_version_ids=document_version_ids,
@@ -69,6 +66,31 @@ async def retrieve_dense(
         raise DenseRetrievalError(str(exc) or "dense retrieval store failed") from exc
     except Exception as exc:
         raise DenseRetrievalError("dense retrieval failed") from exc
+
+
+async def retrieve_dense(
+    query: str,
+    *,
+    embedder: EmbeddingProvider,
+    store: RetrievalStore,
+    chunks: Sequence[Chunk] = (),
+    collection_id: UUID,
+    document_version_ids: Sequence[UUID],
+    top_k: int,
+    load_chunks: ChunkLoader | None = None,
+) -> list[RetrievedCandidate]:
+    """Semantic retrieval. Callers pass READY version ids for production search."""
+    started = time.perf_counter()
+    hits = await _search_dense(
+        query,
+        embedder=embedder,
+        store=store,
+        collection_id=collection_id,
+        document_version_ids=document_version_ids,
+        top_k=top_k,
+    )
+    if not document_version_ids or top_k < 1:
+        return []
     loader = load_chunks if load_chunks is not None else chunk_lookup(chunks)
     loaded = await loader([hit.point_id for hit in hits])
     candidates = _candidates_from_hits(
@@ -89,6 +111,36 @@ async def retrieve_dense(
     return candidates
 
 
+async def _search_sparse(
+    query: str,
+    *,
+    encoder: SparseEncoder,
+    store: RetrievalStore,
+    collection_id: UUID,
+    document_version_ids: Sequence[UUID],
+    top_k: int,
+) -> list[SearchHit]:
+    """Lexical search only. Callers hydrate chunks after this returns."""
+    if not document_version_ids or top_k < 1:
+        return []
+    try:
+        vector = await encoder.encode_query(query)
+        return await store.search_sparse(
+            vector,
+            collection_id=collection_id,
+            document_version_ids=document_version_ids,
+            top_k=top_k,
+        )
+    except SparseRetrievalError:
+        raise
+    except TimeoutError as exc:
+        raise SparseRetrievalError(str(exc) or "sparse encoding timed out") from exc
+    except TransientIngestionError as exc:
+        raise SparseRetrievalError(str(exc) or "sparse retrieval store failed") from exc
+    except Exception as exc:
+        raise SparseRetrievalError("sparse retrieval failed") from exc
+
+
 async def retrieve_sparse(
     query: str,
     *,
@@ -104,9 +156,10 @@ async def retrieve_sparse(
     if not document_version_ids or top_k < 1:
         return []
     try:
-        vector = await encoder.encode_query(query)
-        hits = await store.search_sparse(
-            vector,
+        hits = await _search_sparse(
+            query,
+            encoder=encoder,
+            store=store,
             collection_id=collection_id,
             document_version_ids=document_version_ids,
             top_k=top_k,
