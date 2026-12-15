@@ -6,6 +6,10 @@ from importlib import metadata
 from io import BytesIO
 from typing import BinaryIO
 
+from cited_rag.adapters.parser.budget import (
+    enforce_extracted_char_budget,
+    enforce_page_budget,
+)
 from cited_rag.adapters.parser.preflight import page_count_or_raise
 from cited_rag.domain.exceptions import CorruptPdfError, EmptyExtractionError, PdfParseError
 from cited_rag.domain.parser import ParsedPage, normalize_page_text
@@ -31,6 +35,7 @@ class DoclingDocumentParser:
 
     def _parse_bytes(self, data: bytes) -> list[ParsedPage]:
         expected_pages = page_count_or_raise(data)
+        enforce_page_budget(expected_pages)
         try:
             from docling.datamodel.base_models import DocumentStream, InputFormat
             from docling.datamodel.pipeline_options import PdfPipelineOptions
@@ -73,8 +78,11 @@ class DoclingDocumentParser:
             version = "unknown"
 
         parsed: list[ParsedPage] = []
+        extracted_chars = 0
         for page_number in page_numbers:
             raw = "\n".join(texts_by_page.get(page_number, []))
+            extracted_chars += len(raw)
+            enforce_extracted_char_budget(extracted_chars)
             normalized = normalize_page_text(raw)
             parsed.append(
                 ParsedPage(
