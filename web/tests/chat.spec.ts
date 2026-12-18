@@ -75,4 +75,8 @@ test("end-user chat: connect, see a ready document, ask, and open the cited sour
   await expect(viewer.getByRole("region", { name: "Quoted passage" })).toContainText("24 days of paid annual leave");
   await expect(viewer.getByRole("link", { name: "Open PDF in a new tab" })).toBeVisible();
   await page.screenshot({ path: "test-results/ui-09-chat-narrow.png", fullPage: true });
+
+  // Desktop width must not scroll sideways either (the hidden file input once did).
+  await page.setViewportSize({ width: 1440, height: 900 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });

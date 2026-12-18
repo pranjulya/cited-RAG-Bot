@@ -4,9 +4,57 @@ PDF-only question answering with **page-level citations**. A collection holds ma
 
 Architecture freeze: `docs/architecture/decisions/ADR-011-v1-locked-policies.md`.
 
+## Quick start (fork and run in about 5 minutes)
+
+You need only **Git** and **Docker** (Docker Desktop on macOS/Windows, Docker Engine + Compose v2 on Linux). No API key, no Python, and no Node are needed for this path. The default setup calls no external AI service: it uses local hash embeddings and a heuristic answer generator, not a hosted LLM.
+
+```bash
+git clone https://github.com/<your-username>/cited-RAG-Bot.git
+cd cited-RAG-Bot
+docker compose up --build -d --wait   # first build takes a few minutes
+./scripts/demo_cli.sh                 # optional: end-to-end check from the terminal
+```
+
+Then open:
+
+| URL | What it is | Key |
+|---|---|---|
+| <http://localhost:8080/chat> | End-user chat: upload PDFs, ask questions, see cited pages | `replace-me` |
+| <http://localhost:8080> | Glass-box operator console: collections, documents, pipeline trace | `replace-me` |
+| <http://localhost:8000/docs> | FastAPI interactive API docs (Swagger UI) | `Bearer replace-me` |
+
+Use `samples/acme-hr-policy.pdf` as your first upload. Stop everything with `docker compose down` (add `-v` to also delete the uploaded data).
+
+### What you will see
+
+**Terminal.** `docker compose ps` shows six healthy services. `./scripts/demo_cli.sh` creates a collection, uploads the sample PDF, waits until it is `READY`, asks one question the PDF answers (cited to page 1), and one it does not (`INSUFFICIENT_EVIDENCE`).
+
+![Terminal: docker compose ps and the CLI demo](docs/screenshots/getting-started-cli.png)
+
+**Chat at `/chat`.** The answer cites `acme-hr-policy.pdf · page 1`. Selecting the source opens the quoted passage and the PDF page. A question outside the PDF gets a clear "not in your documents" reply instead of a guess.
+
+![Chat: cited answer, refusal, and source viewer](docs/screenshots/getting-started-chat.png)
+
+**Console at `/`.** The same question flow, plus the full trace: every pipeline stage with its timing and the `E1..En` evidence the answer was allowed to use.
+
+![Console: answer, citation, and pipeline trace](docs/screenshots/getting-started-console.png)
+
+### Troubleshooting
+
+| Symptom | Cause and fix |
+|---|---|
+| `port is already allocated` | Another program uses port 8000, 8080, 5433, 6379, or 6333. Stop it, or change the left side of that `ports:` entry in `docker-compose.yml`. If you change 8000, also change `VITE_API_BASE_URL` under `web:`. |
+| `Cannot connect to the Docker daemon` | Start Docker Desktop (or `sudo systemctl start docker`) and run the command again. |
+| `./scripts/demo_cli.sh: Permission denied` | Run `bash scripts/demo_cli.sh`. |
+| Windows | Use WSL 2 or Git Bash for `./scripts/demo_cli.sh`. The `docker compose` commands work in PowerShell. |
+| Document stays `QUEUED` | The worker is not running. Check `docker compose ps` and `docker compose logs worker`. |
+| Document ends `FAILED` with `PDF_UNSUPPORTED` | The PDF is scanned images with no text layer. V1 has no OCR. Use a text PDF. |
+| A reasonable question returns "not in your documents" | The default heuristic generator is lexical, not an LLM. Use words from the document, or enable hosted generation (see [Pipeline](#pipeline)). |
+| PDF panel is blank but the quoted passage shows | Your browser blocks inline PDFs. Select **Open PDF in a new tab**. |
+
 ## Demo flow
 
-Start Docker Desktop, then `docker compose up --build -d --wait`. `/v1/*` requires `Authorization: Bearer replace-me` (compose / `.env.example`). `/health` and `/ready` are open.
+Start Docker Desktop, then `docker compose up --build -d --wait`. `./scripts/demo_cli.sh` runs the whole flow below for you. `/v1/*` requires `Authorization: Bearer replace-me` (compose / `.env.example`). `/health` and `/ready` are open.
 
 ```bash
 export AUTH='Authorization: Bearer replace-me'
@@ -85,7 +133,8 @@ Dense-only finds the page but ranks it worse. Sparse/hybrid/hybrid+rerank tie he
 
 ## Requirements
 
-- Python 3.12+
+- Python 3.12+ (only for running from source or tests; the Docker quick start does not need it)
+- Node.js 20+ (22 is what CI uses; only for running the web UI from source)
 - PostgreSQL 16 (local install or Docker) for persistence tests and migrations
 - Redis 7 for the API and the arq worker. Required outside tests (`CITED_RAG_REDIS_URL`). Tests use a memory queue when that variable is unset
 - PDF parser backend: `pypdf` by default (`CITED_RAG_PARSER_BACKEND`). Docling is `pip install 'cited-rag[parser]'` then `CITED_RAG_PARSER_BACKEND=docling`

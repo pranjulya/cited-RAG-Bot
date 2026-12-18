@@ -42,13 +42,13 @@ Do not put secrets, API keys, or raw PDF text here.
 
 | Field | Value |
 |---|---|
-| Last completed work | UI-09 end-user chat (`/chat`, ADR-014) is `TESTED` on branch `claude/wizardly-goldberg-k3hoty`, PR [#48](https://github.com/pranjulya/cited-RAG-Bot/pull/48) open, not merged. Before it: JEV-01 merged by PR [#44](https://github.com/pranjulya/cited-RAG-Bot/pull/44); UI-08 merged by PR #41. |
-| Phase file status | Backend 00–23: **TESTED**. UI-00 … UI-08: `TESTED` on `main`. UI-09: `TESTED` on its branch. |
-| Branch | `claude/wizardly-goldberg-k3hoty` (UI-09 + demo sample PDF) |
-| PR | [#48](https://github.com/pranjulya/cited-RAG-Bot/pull/48) into `main` (OPEN; CI green on `83ede63`: lint-type-unit, integration-postgres, web-unit, web-e2e, compose-smoke). |
-| `main` | `424deb1` — merged PR #47 (demo fixes) after Jev PR #44. **Do not push or merge to `main` except via PR.** |
-| Next action | Review and merge PR [#48](https://github.com/pranjulya/cited-RAG-Bot/pull/48). Then decide on user accounts / per-tenant keys and multi-turn questions (each needs an ADR). Run live shadow E2E for Jev when a key is configured. |
-| Blockers | Local Jev key, database URL, Qdrant URL, and Docker daemon are not configured in this environment. |
+| Last completed work | Fork-readiness check on branch `claude/brave-pascal-c8lh5j` (fix, not a phase): fresh clone → `docker compose up --build -d --wait` → API, chat, and console verified live. Fixed the chat's horizontal scrollbar on desktop (hidden file input was 100% wide). Added `scripts/demo_cli.sh`, a README quick start, troubleshooting, and three live screenshots (`docs/screenshots/getting-started-*.png`). Before it: PRs #48–#52 (UI-09 chat, CI pin, golden-dataset validation) are merged. |
+| Phase file status | Backend 00–23: **TESTED**. UI-00 … UI-09: `TESTED` on `main`. |
+| Branch | `claude/brave-pascal-c8lh5j` |
+| PR | None opened yet for the fork-readiness fix. |
+| `main` | `142ef99` — merged PR #52 (validate golden datasets). **Do not push or merge to `main` except via PR.** |
+| Next action | Open a PR for `claude/brave-pascal-c8lh5j` when the owner asks, and merge it before sharing the repo publicly. Then decide on user accounts / per-tenant keys and multi-turn questions (each needs an ADR). |
+| Blockers | No live Jev key. In the cloud sandbox, Docker builds need the sandbox CA injected (local-only workaround, never committed); a normal machine does not. |
 
 ---
 
