@@ -152,7 +152,9 @@ With the default heuristic generator, these questions give cited answers:
 - "Can I work remotely?" → page 2
 - "How long is parental leave for primary caregivers?" → page 4
 
-"What is the dress code?" returns `INSUFFICIENT_EVIDENCE`. The heuristic generator is lexical, so paraphrases such as "What is the daily meal limit when travelling?" can also abstain. Use hosted generation (`CITED_RAG_GENERATION_BACKEND=openai_compatible`) for paraphrase questions.
+"What is the dress code?" returns `INSUFFICIENT_EVIDENCE`. So do "Who is the CEO of Acme?" and "How many days of sick leave do employees get?", because the PDF does not cover them.
+
+The heuristic generator answers only when every content word of the question appears in one evidence item. It matches words, not meaning. A question that reuses the document's words but asks for something else can still get a wrong quote. The generator is lexical, so paraphrases such as "What is the daily meal limit when travelling?" can also abstain. Use hosted generation (`CITED_RAG_GENERATION_BACKEND=openai_compatible`) for paraphrase questions.
 
 - Liveness: `GET /health` → `{"status":"ok"}` (unauthenticated)
 - Readiness: `GET /ready` → `{"status":"ok"}` when Postgres and local storage work; HTTP 503 otherwise (unauthenticated)

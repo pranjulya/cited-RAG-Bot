@@ -13,3 +13,9 @@ Precision: of the times we abstain, how often was the question truly unanswerabl
 Picking 0.7 because it “feels right” over-refuses or under-refuses depending on the reranker’s score scale. Overlap scores are token counts, not probabilities. Phase 19/20 must measure false-answer rate and no-answer precision before tightening the knob.
 
 Provider timeouts stay `GENERATION_PROVIDER_ERROR` / `RERANKER_ERROR` / retrieval errors. They are never rewritten as `INSUFFICIENT_EVIDENCE`. Zero READY documents use reason `NO_READY_DOCUMENTS`.
+
+## Partial overlap is not evidence
+
+The default heuristic generator once answered when any content word matched. "How many days of sick leave do employees get?" shares three words with the annual-leave page, so it returned the annual-leave quote with a valid citation. The citation was real and the answer was wrong.
+
+The generator now needs every content word of the question in one evidence item. The missing word ("sick") is usually the one the question is about. The cost is recall: a paraphrase such as "How much vacation do I get?" abstains. `tests/unit/test_heuristic_sample_policy.py` holds both sides of this trade-off. Word coverage is still not meaning, so use hosted generation and a larger golden set before you trust answers.
