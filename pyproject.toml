@@ -33,7 +33,7 @@ sparse = [
     "fastembed>=0.4.0",
 ]
 dev = [
-    "aiosqlite>=0.20.0",
+    "aiosqlite>=0.22.1",
     "httpx>=0.27.0",
     "mypy>=1.13.0",
     "pytest>=8.3.0",
