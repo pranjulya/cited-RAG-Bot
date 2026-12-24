@@ -29,7 +29,11 @@ def decide_before_generation(
     if not reranked:
         return NoAnswerDecision(reason=NoAnswerReason.WEAK_EVIDENCE)
     best = max(item.rerank_score for item in reranked)
-    if best < min_rerank_score:
+    # lexical-overlap scores are token counts, so 0 means no shared tokens.
+    # The cutoff comparison is strict, and the default min_rerank_score is 0,
+    # so 0 < 0 never fires and a zero-overlap hit would reach the generator.
+    zero_overlap = best <= 0 and any(item.reranker_name == "lexical-overlap" for item in reranked)
+    if best < min_rerank_score or zero_overlap:
         return NoAnswerDecision(reason=NoAnswerReason.WEAK_EVIDENCE)
     if not evidence.records:
         return NoAnswerDecision(reason=NoAnswerReason.CONTEXT_EMPTY)
