@@ -1,3 +1,5 @@
+> Agent note: historical agent planning notes. They may be out of date.
+
 # UI-08 Production Pack Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task.

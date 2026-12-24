@@ -1,3 +1,5 @@
+> Agent note: historical agent planning notes. They may be out of date.
+
 # Jev Shadow Decision Layer
 
 **Date:** 2026-09-22

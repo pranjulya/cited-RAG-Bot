@@ -8,14 +8,14 @@ This file defines repository-wide rules for Codex and other coding agents workin
 
 Before changing code:
 
-1. `MEMORY.md` (cold-start handoff; **Current state** first)
-2. `Implementation.md`
-3. `docs/architecture/decisions/ADR-011-v1-locked-policies.md`
-4. `docs/architecture/decisions/ADR-012-glass-box-console.md` when the work is UI
-5. `implementation/README.md` and, for UI, `implementation/ui/README.md`
-6. the current `implementation/phase-XX-*.md` or `implementation/ui/ui-XX-*.md`
-7. `docs/architecture/architecture-review.md`
-8. relevant PRD/HLD/LLD/ADR/evaluation documents
+1. `docs/architecture/decisions/ADR-011-v1-locked-policies.md`
+2. `docs/architecture/decisions/ADR-012-glass-box-console.md` when the work is UI
+3. `implementation/README.md` and, for UI, `implementation/ui/README.md`
+4. the current `implementation/phase-XX-*.md` or `implementation/ui/ui-XX-*.md`
+5. `docs/architecture/architecture-review.md`
+6. relevant PRD/HLD/LLD/ADR/evaluation documents
+
+`docs/archive/MEMORY.md` and `docs/archive/Implementation.md` are historical agent notes. They may be out of date. Do not treat them as the current handoff or the implementation source of truth.
 
 ## Execution Rules
 
@@ -34,7 +34,7 @@ Before changing code:
 13. Do not add unnecessary infrastructure or abstractions.
 14. Update the current phase status only when its stated gate is actually satisfied.
 15. Update Learning documentation for concepts introduced by the phase.
-16. After a phase is verified and its pull request is opened, update `MEMORY.md` (Current state + a full phase record) and push it on the phase branch **before** the chat is cleared. Do not dump transcripts or secrets. The next session must read `MEMORY.md` first and must not start the next phase until Current state says the previous PR is merged, unless Current state records an explicit exception.
+16. After a phase is verified and its pull request is opened, record the outcome in the phase file under `implementation/`. Do not update `docs/archive/MEMORY.md`. That handoff is historical and may be out of date. Do not dump transcripts or secrets.
 
 ## Git Workflow
 
