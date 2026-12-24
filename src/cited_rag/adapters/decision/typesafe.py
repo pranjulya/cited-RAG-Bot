@@ -3,8 +3,9 @@ from __future__ import annotations
 import asyncio
 import json
 from collections.abc import Mapping
-from urllib.request import Request, urlopen
+from urllib.request import urlopen
 
+from cited_rag.adapters.provider_http import json_bearer_request
 from cited_rag.domain.exceptions import DecisionProviderError
 from cited_rag.domain.models.decision import EvidenceDecision
 from cited_rag.domain.models.evidence import EvidencePackage
@@ -59,15 +60,7 @@ class TypeSafeEvidenceDecisioner:
                 },
             }
         ).encode()
-        request = Request(
-            self._endpoint(),
-            data=body,
-            headers={
-                "Authorization": f"Bearer {self.api_key}",
-                "Content-Type": "application/json",
-            },
-            method="POST",
-        )
+        request = json_bearer_request(self._endpoint(), body, self.api_key)
         with urlopen(request, timeout=self.timeout_seconds) as response:
             status = getattr(response, "status", 200)
             if status >= 400:
