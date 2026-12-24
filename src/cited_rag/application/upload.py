@@ -206,6 +206,18 @@ async def _existing_hash(
             status=DocumentVersionStatus.QUEUED.value,
             idempotent=True,
         )
+    if existing.ingestion_status is DocumentVersionStatus.QUEUED:
+        # Commit happens before Redis enqueue. A QueueError leaves this row
+        # QUEUED with no wake-up; the same bytes are the retry.
+        job = await _ensure_pending_job(uow, existing.id, correlation_id)
+        await uow.commit()
+        await queue.enqueue_ingestion(existing.id, correlation_id, attempt=job.attempt_count)
+        return UploadResult(
+            document_id=existing.document_id,
+            document_version_id=existing.id,
+            status=DocumentVersionStatus.QUEUED.value,
+            idempotent=True,
+        )
     return UploadResult(
         document_id=existing.document_id,
         document_version_id=existing.id,
