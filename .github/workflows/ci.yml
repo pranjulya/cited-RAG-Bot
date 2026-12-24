@@ -76,7 +76,7 @@ jobs:
         run: npm run test:e2e
       - name: Upload browser diagnostics
         if: always()
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with:
           name: web-playwright-results-node-${{ matrix.node }}
           path: |
