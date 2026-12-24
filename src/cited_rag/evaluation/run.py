@@ -110,9 +110,12 @@ async def run_evaluation(
         )
         relevant = {chunk.id for chunk in chunks if chunk.text in case.relevant_texts}
         retrieved_ids = [item.chunk_id for item in fused]
-        recalls.append(recall_at_k(retrieved_ids, relevant, 5))
-        mrrs.append(mrr(retrieved_ids, relevant))
-        ndcgs.append(ndcg_at_k(retrieved_ids, relevant, 5))
+        # No relevant labels: recall, nDCG, and MRR are undefined. Those cases
+        # stay in the no-answer metrics only, so an empty label cannot look like a hit.
+        if relevant:
+            recalls.append(recall_at_k(retrieved_ids, relevant, 5))
+            mrrs.append(mrr(retrieved_ids, relevant))
+            ndcgs.append(ndcg_at_k(retrieved_ids, relevant, 5))
         reranked = await rerank_candidates(
             case.question,
             fused,
@@ -146,18 +149,27 @@ async def run_evaluation(
             generator=HeuristicGroundedGenerator(),
             timeout_seconds=1,
         )
-        citation_n += 1
-        try:
-            validate_citations(
-                generated,
-                evidence,
-                collection_id=version.collection_id,
-                allowed_version_ids={version.id},
-            )
-            citation_ok += 1
-        except CitationValidationError:
-            pass
         answered = generated.status is AnswerStatus.ANSWERED
+        if answered:
+            citation_n += 1
+            try:
+                validate_citations(
+                    generated,
+                    evidence,
+                    collection_id=version.collection_id,
+                    allowed_version_ids={version.id},
+                )
+            except CitationValidationError:
+                pass
+            else:
+                relevant_texts = set(case.relevant_texts)
+                cited_texts = [
+                    evidence.by_id[evidence_id].text
+                    for claim in generated.claims
+                    for evidence_id in claim.evidence_ids
+                ]
+                if cited_texts and all(text in relevant_texts for text in cited_texts):
+                    citation_ok += 1
         if generated.status is AnswerStatus.INSUFFICIENT_EVIDENCE:
             abstained += 1
             if not case.answerable:
