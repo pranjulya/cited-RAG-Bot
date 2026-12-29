@@ -145,3 +145,11 @@ jobs:
       - name: Tear down
         if: always()
         run: docker compose down -v
+
+  docs-check:
+    name: Documentation Consistency
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify Documentation Consistency
+        run: python3 scripts/check_docs.py
