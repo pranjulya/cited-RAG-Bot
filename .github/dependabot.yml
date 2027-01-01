@@ -1,14 +1,35 @@
 version: 2
+
+# One pull request a month for Python, npm, and GitHub Actions together.
+multi-ecosystem-groups:
+  monthly-dependencies:
+    schedule:
+      interval: monthly
+
 updates:
   - package-ecosystem: pip
     directory: /
-    schedule:
-      interval: weekly
+    patterns: ["*"]
+    multi-ecosystem-group: monthly-dependencies
+    ignore:
+      # Major versions can break the app. Upgrade those by hand, one at a time.
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+      # Keep the client on the same minor version as the Qdrant server image in
+      # docker-compose.yml. Upgrade both together.
+      - dependency-name: qdrant-client
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+
   - package-ecosystem: npm
     directory: /web
-    schedule:
-      interval: weekly
+    patterns: ["*"]
+    multi-ecosystem-group: monthly-dependencies
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+
+  # Actions are pinned to major versions, so major updates are the only updates.
   - package-ecosystem: github-actions
     directory: /
-    schedule:
-      interval: weekly
+    patterns: ["*"]
+    multi-ecosystem-group: monthly-dependencies
